@@ -21,6 +21,12 @@ $p.Refresh()
 "窗口标题：$($p.MainWindowTitle)"
 Get-Content $err -Encoding utf8 -ErrorAction SilentlyContinue
 if (-not $p.HasExited) { "峰值内存：{0:N1} MB" -f ($p.PeakWorkingSet64 / 1MB); Stop-Process -Id $p.Id }
+# GitHub 的 Windows 构建机没有显卡，只有 OpenGL 1.1，窗口起不来。这种情况跳过自检，不算失败。
+if ((Test-Path $err) -and (Select-String -Path $err -Pattern 'requires opengl' -Quiet)) {
+    Remove-Item smoke/windows.png -ErrorAction SilentlyContinue
+    '::notice::这台构建机没有可用的显卡驱动（OpenGL 2.0），跳过界面自检。'
+    exit 0
+}
 $parts = Get-ChildItem smoke/app/Split -Recurse -File -ErrorAction SilentlyContinue
 $parts | ForEach-Object { "{0}  {1}" -f $_.Length, $_.Name }
 if (($parts | Measure-Object).Count -ne 4) { throw '没有得到 3 个分片和 1 个清单' }
