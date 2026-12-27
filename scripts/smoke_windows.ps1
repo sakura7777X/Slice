@@ -5,7 +5,8 @@ Copy-Item target/release/Slice.exe smoke/app/
 $src = Join-Path (Resolve-Path smoke) 'demo.bin'
 fsutil file createnew $src 262144000 | Out-Null
 
-$p = Start-Process -FilePath (Resolve-Path smoke/app/Slice.exe) -ArgumentList "`"$src`"" -PassThru
+$err = Join-Path (Resolve-Path smoke) 'stderr.txt'
+$p = Start-Process -FilePath (Resolve-Path smoke/app/Slice.exe) -ArgumentList "`"$src`"" -RedirectStandardError $err -PassThru
 Start-Sleep -Seconds 12
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -17,6 +18,8 @@ $bmp.Save((Join-Path (Resolve-Path smoke) 'windows.png'))
 
 $p.Refresh()
 "进程仍在运行：$(-not $p.HasExited)"
+"窗口标题：$($p.MainWindowTitle)"
+Get-Content $err -Encoding utf8 -ErrorAction SilentlyContinue
 if (-not $p.HasExited) { "峰值内存：{0:N1} MB" -f ($p.PeakWorkingSet64 / 1MB); Stop-Process -Id $p.Id }
 $parts = Get-ChildItem smoke/app/Split -Recurse -File -ErrorAction SilentlyContinue
 $parts | ForEach-Object { "{0}  {1}" -f $_.Length, $_.Name }

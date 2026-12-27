@@ -1,9 +1,11 @@
 //! egui 自带字体没有中文，启动时从系统加载。
 
-use std::path::PathBuf;
+use std::fs::File;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use eframe::egui::{Context, FontData, FontDefinitions, FontFamily};
+use memmap2::Mmap;
 
 fn candidates(bold: bool) -> Vec<(PathBuf, u32)> {
     let list: &[(&str, u32)] = if cfg!(windows) {
@@ -59,15 +61,17 @@ fn has_outlines(data: &[u8], index: u32) -> bool {
     check().unwrap_or(false)
 }
 
+/// 中文字体有几十 MB。用内存映射，只有真正用到的部分才占内存。
+fn map(path: &Path) -> Option<Mmap> {
+    let file = File::open(path).ok()?;
+    // SAFETY: 映射的是只读的系统字体文件，程序运行期间不会有人改写它。
+    unsafe { Mmap::map(&file) }.ok()
+}
+
 fn load(bold: bool) -> Option<FontData> {
     candidates(bold).into_iter().find_map(|(path, index)| {
-        let bytes = std::fs::read(path).ok()?;
-        if !has_outlines(&bytes, index) {
-            return None;
-        }
-        let mut data = FontData::from_owned(bytes);
-        data.index = index;
-        Some(data)
+        let bytes = map(&path)?;
+        has_outlines(&bytes, index).then(|| FontData::from_blob(Arc::new(bytes), index))
     })
 }
 

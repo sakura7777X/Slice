@@ -48,6 +48,7 @@ fn main() -> eframe::Result {
     );
     // 图形界面起不来时（比如显卡驱动太旧）给个提示，别静悄悄地退出。
     if let Err(e) = &result {
+        eprintln!("Slice 无法启动：{e}");
         rfd::MessageDialog::new()
             .set_title("Slice 无法启动")
             .set_description(format!("图形界面初始化失败：{e}"))

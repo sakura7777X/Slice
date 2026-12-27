@@ -2761,6 +2761,7 @@ dependencies = [
  "eframe",
  "fs4",
  "hex",
+ "memmap2",
  "rfd",
  "serde",
  "serde_json",
