@@ -200,27 +200,29 @@ impl SliceApp {
         if let Some(notice) = found.notice {
             self.toast.show(notice);
         }
+        let jobs = self.drop_small_files(found.jobs);
         let chunk = self.config.chunk_bytes();
-        let before = found.jobs.len();
-        let jobs: Vec<Job> = found
-            .jobs
-            .into_iter()
-            .filter(|j| !matches!(j, Job::Split { size, .. } if *size <= chunk))
-            .collect();
-        if jobs.len() < before {
-            self.toast
-                .show(SliceError::NoNeedToSplit { limit: chunk }.to_string());
-        }
         if jobs.is_empty() {
             self.screen = Screen::Idle;
-        } else if jobs
-            .iter()
-            .any(|j| matches!(j, Job::Split { size, .. } if size.div_ceil(chunk) > self.config.confirm_parts_over))
-        {
+        } else if jobs.iter().any(|j| {
+            matches!(j, Job::Split { size, .. } if size.div_ceil(chunk) > self.config.confirm_parts_over)
+        }) {
             self.screen = Screen::Confirm(jobs);
         } else {
             self.start(ctx, jobs);
         }
+    }
+
+    /// 不超过分片大小的文件不用切，从队列里拿掉并提示。
+    fn drop_small_files(&mut self, mut jobs: Vec<Job>) -> Vec<Job> {
+        let chunk = self.config.chunk_bytes();
+        let before = jobs.len();
+        jobs.retain(|j| !matches!(j, Job::Split { size, .. } if *size <= chunk));
+        if jobs.len() < before {
+            self.toast
+                .show(SliceError::NoNeedToSplit { limit: chunk }.to_string());
+        }
+        jobs
     }
 
     fn start(&mut self, ctx: &egui::Context, jobs: Vec<Job>) {
@@ -475,6 +477,7 @@ impl SliceApp {
             Action::ContinueSplit => {
                 if let Screen::Confirm(jobs) = std::mem::replace(&mut self.screen, Screen::Idle) {
                     self.reload_config();
+                    let jobs = self.drop_small_files(jobs);
                     self.start(ctx, jobs);
                 }
             }
