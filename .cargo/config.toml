@@ -1,0 +1,5 @@
+# 把微软运行库打包进 exe，干净的 Windows 上也能直接双击运行。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

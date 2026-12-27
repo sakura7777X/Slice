@@ -1,0 +1,70 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: exe 体积
+        shell: pwsh
+        run: '"{0:N2} MB" -f ((Get-Item target/release/Slice.exe).Length / 1MB)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Slice-windows
+          path: target/release/Slice.exe
+          if-no-files-found: error
+      - name: 启动自检（切一个小文件并截图）
+        continue-on-error: true
+        timeout-minutes: 3
+        shell: pwsh
+        run: ./scripts/smoke_windows.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-windows
+          path: smoke/*.png
+          if-no-files-found: ignore
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: cargo test --locked
+      - run: ./scripts/bundle_macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Slice-macos
+          path: dist/Slice-macos.zip
+          if-no-files-found: error
+      - name: 启动自检（切一个小文件并截图）
+        continue-on-error: true
+        timeout-minutes: 3
+        run: ./scripts/smoke_macos.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-macos
+          path: smoke/*.png
+          if-no-files-found: ignore
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update
+      - run: cargo test --locked
